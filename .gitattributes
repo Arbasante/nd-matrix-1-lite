@@ -1,0 +1,2 @@
+# Files are the same bytes on every system: the engine and its tests compare them.
+* -text

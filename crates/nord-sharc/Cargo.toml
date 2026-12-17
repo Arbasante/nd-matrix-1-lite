@@ -1,0 +1,84 @@
+[package]
+name = "nord-sharc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+description = "ADSP-214xx (SHARC) VISA instruction decoder and test-oracle core for the DSP images in the Nord Stage 4 firmware."
+
+[[bin]]
+name = "sharc-disasm"
+path = "src/bin/sharc_disasm.rs"
+
+[[bin]]
+name = "sharc-run"
+path = "src/bin/sharc_run.rs"
+
+[[bin]]
+name = "sharc-bank"
+path = "src/bin/sharc_bank.rs"
+
+[[bin]]
+name = "sharc-organ"
+path = "src/bin/sharc_organ.rs"
+
+[[bin]]
+name = "sharc-chain"
+path = "src/bin/sharc_chain.rs"
+
+[[bin]]
+name = "sharc-pass"
+path = "src/bin/sharc_pass.rs"
+
+[[bin]]
+name = "sharc-org"
+path = "src/bin/sharc_org.rs"
+
+[[bin]]
+name = "sharc-fx"
+path = "src/bin/sharc_fx.rs"
+
+[[bin]]
+name = "sharc-aot"
+path = "src/bin/sharc_aot.rs"
+
+[[bin]]
+name = "sharc-fxlive"
+path = "src/bin/sharc_fxlive.rs"
+
+[features]
+jit = [
+    "dep:cranelift-codegen",
+    "dep:cranelift-frontend",
+    "dep:cranelift-jit",
+    "dep:cranelift-module",
+    "dep:cranelift-native",
+]
+# Native (Cranelift) tier of the uop engine, `core/uop/native/` (docs/specs/sharc-uop.md, D260).
+# Off by default; it only reuses the `jit` dependencies, no new crate.
+uop-native = ["jit"]
+
+[dependencies]
+cranelift-codegen = { version = "0.116", optional = true }
+cranelift-frontend = { version = "0.116", optional = true }
+# `selinux-fix` puts each module's code pages in their own anonymous mapping (unmapped on free).
+# Without it the pages are page-aligned blocks of the global allocator that get `mprotect`ed
+# executable and are handed back to it: two macOS arm64 CI runs of the native tests failed that
+# way (a block that ran without storing its exit index, then SIGBUS). See docs/specs/sharc-uop.md
+# section 12.7. Adds `memmap2` 0.2.3 (MIT/Apache-2.0) to the lock file.
+cranelift-jit = { version = "0.116", optional = true, features = ["selinux-fix"] }
+cranelift-module = { version = "0.116", optional = true }
+cranelift-native = { version = "0.116", optional = true }
+
+[[bin]]
+name = "sharc-live"
+path = "src/bin/sharc_live.rs"
+
+[[bin]]
+name = "sharc-sys"
+path = "src/bin/sharc_sys.rs"
+
+[[bin]]
+name = "sharc-ring"
+path = "src/bin/sharc_ring.rs"

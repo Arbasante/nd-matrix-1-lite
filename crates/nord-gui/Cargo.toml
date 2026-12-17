@@ -1,0 +1,62 @@
+[package]
+name = "nord-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "1:1 Hardware Front-Panel GUI and standalone application for the ND Matrix 1"
+
+[lib]
+name = "nord_gui"
+path = "src/lib.rs"
+
+
+[features]
+# `app` pulls the native window, audio output and MIDI input. The DAW plugin editor depends on
+# this crate with `default-features = false` to reuse the panel without cpal/midir.
+default = ["app"]
+app = ["dep:cpal", "dep:midir", "dep:windows", "picker"]
+# Native file dialogs (`rfd`), run on a worker thread so a DAW host's UI thread never blocks.
+picker = ["dep:rfd", "dep:wayland-sys"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# rfd's xdg-portal backend (ashpd) enables wayland-sys' link-time `client` build, which needs
+# libwayland-dev; `dlopen` loads libwayland-client at runtime instead, as winit does, so a plugin
+# build needs no extra system package (CI bundle step, D218).
+wayland-sys = { version = "0.31", features = ["dlopen"], optional = true }
+# JACK, which PipeWire serves too: the shortest way to the sound card. `libjack` is looked for at run
+# time, so a computer without it still starts the program.
+cpal = { version = "0.15", optional = true, features = ["jack"] }
+# Real-time scheduling of the audio thread, `audio/priority.rs`.
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# Audio thread priority (MMCSS "Pro Audio" + THREAD_PRIORITY_TIME_CRITICAL), `audio/priority.rs`.
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }
+# WASAPI exclusive mode, `audio/output/exclusive.rs` (D310). The version and features `cpal` uses.
+windows = { version = "0.54", optional = true, features = [
+    "Win32_Devices_Properties",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_Multimedia",
+    "Win32_Security",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+
+[dependencies]
+nord-core = { path = "../nord-core" }
+nord-panel = { path = "../nord-panel" }
+egui = "0.31"
+cpal = { version = "0.15", optional = true }
+midir = { version = "0.10", optional = true }
+rfd = { version = "0.15", optional = true }
+crossbeam-channel = "0.5"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

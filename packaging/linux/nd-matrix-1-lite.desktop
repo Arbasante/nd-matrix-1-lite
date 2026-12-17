@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ND Matrix 1 Lite
+GenericName=Live keyboard
+GenericName[es]=Teclado para tocar en vivo
+Comment=Pianos, organ, synth and effects for the stage
+Comment[es]=Pianos, órgano, synth y efectos para tocar en vivo
+Exec=nd-matrix-1-lite %f
+Icon=nd-matrix-1-lite
+Terminal=false
+Categories=AudioVideo;Audio;Midi;Music;
+Keywords=piano;organ;synth;midi;jack;

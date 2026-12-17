@@ -1,0 +1,32 @@
+[package]
+name = "nord-lite"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "ND Matrix 1 Lite: the same engine with a piano and layer effects front panel"
+
+[[bin]]
+name = "nd-matrix-1-lite"
+path = "src/main.rs"
+required-features = ["window"]
+
+[features]
+default = ["window"]
+# The program with its own window. The plugin lives in a window of the host and leaves it out.
+window = ["dep:eframe"]
+
+[dependencies]
+nord-core = { path = "../nord-core" }
+# `app`: window, audio and MIDI stack shared with the full application (D306).
+nord-gui = { path = "../nord-gui", features = ["app"] }
+nord-panel = { path = "../nord-panel" }
+egui = "0.31"
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"], optional = true }
+rfd = "0.15"
+crossbeam-channel = "0.5"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

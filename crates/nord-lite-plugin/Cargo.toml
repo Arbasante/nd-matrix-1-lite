@@ -1,0 +1,21 @@
+[package]
+name = "nord-lite-plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "ND Matrix 1 Lite as a VST3 and CLAP instrument"
+
+[lib]
+name = "nd_matrix_1_lite_plugin"
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+nord-core = { path = "../nord-core" }
+nord-gui = { path = "../nord-gui", features = ["app"] }
+nord-lite = { path = "../nord-lite", default-features = false }
+nih_plug = { git = "https://github.com/davemollen/nih-plug.git", rev = "95034d55de49b3d792289a0faf5df15b889e86d9", default-features = false, features = ["vst3"] }
+nih_plug_egui = { git = "https://github.com/davemollen/nih-plug.git", rev = "95034d55de49b3d792289a0faf5df15b889e86d9" }
+serde_json = "1.0"
