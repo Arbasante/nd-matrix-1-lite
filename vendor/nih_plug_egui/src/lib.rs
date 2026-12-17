@@ -22,6 +22,8 @@ pub use egui_baseview::egui;
 
 mod close_plan;
 mod editor;
+#[cfg(target_os = "linux")]
+mod gl_pick;
 #[cfg(windows)]
 pub mod module_pin;
 pub mod resizable_window;

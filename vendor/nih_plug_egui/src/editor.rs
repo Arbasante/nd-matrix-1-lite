@@ -73,6 +73,27 @@ where
 
         let (unscaled_width, unscaled_height) = self.egui_state.size();
         let scaling_factor = self.scaling_factor.load();
+        #[cfg(feature = "opengl")]
+        let gl_config = GlConfig {
+            version: (3, 2),
+            red_bits: 8,
+            blue_bits: 8,
+            green_bits: 8,
+            alpha_bits: 8,
+            depth_bits: 24,
+            stencil_bits: 8,
+            samples: None,
+            srgb: true,
+            double_buffer: true,
+            vsync: true,
+            ..Default::default()
+        };
+        // NOTE (nd matrix 1): an empty window instead of a host that ends, see `gl_pick.rs`.
+        #[cfg(all(feature = "opengl", target_os = "linux"))]
+        let Some(gl_config) = crate::gl_pick::available(gl_config) else {
+            nih_plug::nih_error!("no OpenGL window format: the plugin plays without its window");
+            return Box::new(());
+        };
         let window = EguiWindow::open_parented(
             &ParentWindowHandleAdapter(parent),
             WindowOpenOptions {
@@ -86,20 +107,7 @@ where
                     .unwrap_or(WindowScalePolicy::SystemScaleFactor),
 
                 #[cfg(feature = "opengl")]
-                gl_config: Some(GlConfig {
-                    version: (3, 2),
-                    red_bits: 8,
-                    blue_bits: 8,
-                    green_bits: 8,
-                    alpha_bits: 8,
-                    depth_bits: 24,
-                    stencil_bits: 8,
-                    samples: None,
-                    srgb: true,
-                    double_buffer: true,
-                    vsync: true,
-                    ..Default::default()
-                }),
+                gl_config: Some(gl_config),
             },
             Default::default(),
             state,

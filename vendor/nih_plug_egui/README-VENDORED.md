@@ -15,3 +15,4 @@ Copy of `nih_plug_egui` from https://github.com/robbert-vdh/nih-plug (rev de4210
 7. `module_pin.rs` + `editor.rs`: on Windows, `spawn` pins this DLL and `opengl32.dll` (`GET_MODULE_HANDLE_EX_FLAG_PIN`) once the window is open. VSTHost still crashed after items 4 and 6 with `WM_ACTIVATEAPP` sent through MFC's `_AfxActivationWndProc` (top-level windows only) to unmapped code, so a top-level window of the GL driver or of this DLL outlived the unload (issue #629, D277).
 8. `lib.rs`: `module_pin` is `pub`, so a plugin can pin itself before it starts threads.
 9. `editor.rs`: the window asks for 30 pictures a second instead of a new one on every tick.
+10. `gl_pick.rs` + `editor.rs`: on Linux the window takes a pixel format the driver has; baseview panicked, and ended the host, without the exact one of upstream.

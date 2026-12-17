@@ -2492,6 +2492,7 @@ dependencies = [
  "parking_lot",
  "raw-window-handle 0.5.2",
  "serde",
+ "x11",
 ]
 
 [[package]]

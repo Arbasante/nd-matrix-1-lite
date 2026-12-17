@@ -1,5 +1,8 @@
 //! Sample sizes of the sound card and how a frame is written in each.
 
+// Exclusive mode, which writes them, is of Windows; the choice itself is in every settings file.
+#![cfg_attr(not(windows), allow(dead_code))]
+
 use super::super::frame::render_frame_to_i16;
 use serde::{Deserialize, Serialize};
 
