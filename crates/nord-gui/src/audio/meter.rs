@@ -383,6 +383,12 @@ mod tests {
         m.request_reset();
         m.record(block(1, 0.1, 0));
         let t = m.snapshot().summary();
-        assert!(t.contains("priority 15 (was 0), MMCSS Pro Audio"), "{t}");
+        // Linux has no MMCSS and no such numbers.
+        let raised = if cfg!(target_os = "linux") {
+            "thread priority: real time"
+        } else {
+            "priority 15 (was 0), MMCSS Pro Audio"
+        };
+        assert!(t.contains(raised), "{t}");
     }
 }
