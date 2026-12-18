@@ -1,13 +1,11 @@
-## Novedades de 0.2.1: optimización para Linux
+## Novedades de 0.2.2: el piano usa todos los núcleos
 
-Mismo sonido, bit a bit (comprobado con las renders de referencia), con menos carga y menos riesgo de cortes:
+Mismo sonido, bit a bit (comprobado con tests que comparan cada muestra), y muchos menos cortes al tocar con pedal:
 
-- **≈17 % menos CPU** en el motor: el build final se optimiza como un solo programa (LTO completo).
-- **Memoria fija en RAM (Linux):** las muestras del piano no pasan a swap, así que no hay clics al volver a leerlas. Se activa sola cuando el sistema lo permite (grupo `audio`, que configura el paquete).
-- **MIDI en tiempo real (Linux):** las notas del teclado llegan sin esperar detrás del escritorio cuando la CPU está ocupada.
-- **Buffer de JACK elegible (Linux):** en MIDI / AUDIO, con el driver JACK, eliges la latencia (64 a 4096 frames; por defecto 256 = 5,3 ms). El programa se lo pide a PipeWire; ya no hace falta tocar su configuración.
+- **Las voces de cada piano se reparten entre los núcleos.** Antes, las hasta 64 voces de un piano con pedal se calculaban en un solo hilo; con muchas notas sostenidas no llegaba a tiempo y se oían cortes. Ahora se calculan en grupos en paralelo y se suman en el mismo orden de siempre.
+- Medido en un i5-10500T con un piano de 64 voces y pedal, buffer de 256: la carga media baja del 99 % al 38–48 %, y en una prueba de 3 minutos con acordes densos los cortes bajan de 25 149 a 1 368.
 
-Recomendado en Linux: driver **JACK** (PipeWire con `pipewire-jack`). Límite conocido: un piano con mucho pedal (64 voces sonando a la vez) puede pedir más CPU de la que hay y cortar con cualquier buffer; se está trabajando en repartir sus voces entre núcleos.
+Incluye todo lo de 0.2.1: build optimizado (LTO), memoria fija en RAM, MIDI en tiempo real y buffer de JACK elegible en MIDI / AUDIO (Linux).
 
 ## Descargas
 
