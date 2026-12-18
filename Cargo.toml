@@ -37,6 +37,14 @@ opt-level = 1
 [profile.dev.package.nord-sharc]
 opt-level = 1
 
+# Release builds (the program and the plugins people play on): whole-program optimization. Rust
+# never reorders or contracts float math on its own (no fast-math), so the rendered audio stays
+# bit-identical; `golden_render` checks it (docs/research/linux-release-profile.md).
+# EMPIRICAL: see that file for the render time before and after on a Linux host.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
 # Local fixes of the window inside a host, see `vendor/nih_plug_egui/README-VENDORED.md`.
 [patch."https://github.com/davemollen/nih-plug.git"]
 nih_plug_egui = { path = "vendor/nih_plug_egui" }

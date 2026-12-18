@@ -135,6 +135,17 @@ pub fn boost_current_thread() -> ThreadBoost {
     ThreadBoost::default()
 }
 
+/// Raises the calling thread the first time it is called with a fresh `done` flag, and does
+/// nothing after that. For callback threads that a library owns, such as the MIDI input thread of
+/// `midir` (ALSA sequencer on Linux, a normal-priority thread otherwise), so notes reach the engine
+/// without waiting behind the desktop: one system call at the first message, never again.
+pub fn boost_once(done: &mut bool) -> Option<ThreadBoost> {
+    if std::mem::replace(done, true) {
+        return None;
+    }
+    Some(boost_current_thread())
+}
+
 /// The render threads of one audio stream or plugin instance: as many as
 /// `nord_core::render_pool::default_threads` says, the audio thread included, and raised like the
 /// audio thread, which waits for them in every block (D305). Starts threads: call it outside the
@@ -152,6 +163,20 @@ mod tests {
     #[test]
     fn the_render_pool_has_the_default_size() {
         assert_eq!(render_pool().threads(), default_threads());
+    }
+
+    #[test]
+    fn a_thread_is_raised_only_on_the_first_call() {
+        let (first, second, flag) = std::thread::spawn(|| {
+            let mut done = false;
+            let first = boost_once(&mut done);
+            (first, boost_once(&mut done), done)
+        })
+        .join()
+        .unwrap();
+        assert!(first.is_some(), "the first message raises the thread");
+        assert_eq!(second, None, "later messages make no system call");
+        assert!(flag);
     }
 
     #[test]

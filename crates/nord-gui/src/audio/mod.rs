@@ -17,6 +17,7 @@ mod handle;
 pub mod hosted;
 #[cfg(feature = "app")]
 mod io;
+pub mod memory;
 pub mod meter;
 pub mod meter_ui;
 pub mod midi_ports;

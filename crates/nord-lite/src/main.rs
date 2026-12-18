@@ -27,6 +27,11 @@ fn main() -> eframe::Result<()> {
         audio_check::run(device).unwrap_or_else(fail);
         return Ok(());
     }
+    // Before anything large is loaded, so piano samples are never swapped out (Linux).
+    eprintln!(
+        "[Audio] {}",
+        nord_gui::audio::memory::lock_memory().summary()
+    );
     // Same start as the full application: the saved OS update file, engine and precision choice.
     nord_core::user_config::apply_saved_default();
     let firmware = FirmwareOptions::from_args(&argv).unwrap_or_else(fail);

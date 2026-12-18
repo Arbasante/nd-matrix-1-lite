@@ -241,10 +241,23 @@ fn refresh_midi(
         Some(i) => {
             println!("[MIDI] Connecting to port: {}", names[i]);
             let (h, k) = (handle.clone(), Arc::clone(active_keys));
+            let mut raised = false;
             match midi_in.connect(
                 &ports[i],
                 "nd-matrix-1-input",
-                move |_stamp, message, _| handle_midi_bytes(message, &h, &k),
+                move |_stamp, message, _| {
+                    // midir's ALSA sequencer thread (Linux) runs at normal priority; notes would
+                    // wait behind the desktop under load. Real time from the first message on (one
+                    // system call). Elsewhere the input thread belongs to the system: left alone.
+                    let boost = cfg!(target_os = "linux");
+                    if let Some(b) = boost
+                        .then(|| super::priority::boost_once(&mut raised))
+                        .flatten()
+                    {
+                        eprintln!("[MIDI] input {}", b.summary());
+                    }
+                    handle_midi_bytes(message, &h, &k)
+                },
                 (),
             ) {
                 Ok(c) => {
