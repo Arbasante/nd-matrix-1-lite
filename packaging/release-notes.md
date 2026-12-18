@@ -1,3 +1,9 @@
+## Novedades de 0.2.3
+
+- **El FX del canal se respeta al cambiar de sonido.** Si un canal tiene el FX apagado y cargas otro piano o preset, sigue apagado. Antes, un preset lo encendía.
+- **Botón ABOUT** junto a MIDI / AUDIO: versión del programa, licencia y permisos adicionales.
+- **Más rápido con pianos en capas y pedal**, con el mismo sonido bit a bit: las partes de cada voz comparten el cálculo de interpolación (−14 % de carga), y el programa usa un hilo por núcleo físico (6 en un procesador de 6 núcleos; antes 4). Con Live 7 + Jealous Upright y pedal, la carga media baja del 116 % al 84 % en una prueba muy densa.
+
 ## Novedades de 0.2.2: el piano usa todos los núcleos
 
 Mismo sonido, bit a bit (comprobado con tests que comparan cada muestra), y muchos menos cortes al tocar con pedal:
