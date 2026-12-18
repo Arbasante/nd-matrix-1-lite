@@ -74,10 +74,18 @@ fn window_button(ui: &mut Ui, hover: Color32, paint: impl Fn(&egui::Painter, egu
     resp.on_hover_cursor(CursorIcon::PointingHand).clicked()
 }
 
-/// Draws the bar across the window; `true` when MIDI / AUDIO was clicked. In a host the window, the
-/// keyboard and the sound card are the host's, so `hosted` leaves their buttons out.
-pub fn show(ctx: &Context, zoom: &mut BakedZoom, sources: &mut Sources, hosted: bool) -> bool {
-    let mut midi = false;
+/// The buttons of the bar that open a window.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct Clicked {
+    /// MIDI / AUDIO, or ENGINE in a host.
+    pub setup: bool,
+    pub about: bool,
+}
+
+/// Draws the bar across the window and says which window buttons were clicked. In a host the
+/// window, the keyboard and the sound card are the host's, so `hosted` leaves their buttons out.
+pub fn show(ctx: &Context, zoom: &mut BakedZoom, sources: &mut Sources, hosted: bool) -> Clicked {
+    let mut clicked = Clicked::default();
     egui::TopBottomPanel::top("lite_bar")
         .exact_height(HEIGHT)
         .show_separator_line(false)
@@ -92,7 +100,8 @@ pub fn show(ctx: &Context, zoom: &mut BakedZoom, sources: &mut Sources, hosted: 
                 } else {
                     ("MIDI / AUDIO", "MIDI keyboard, audio driver and latency")
                 };
-                midi = pill(ui, label, tip).clicked();
+                clicked.setup = pill(ui, label, tip).clicked();
+                clicked.about = pill(ui, "ABOUT", "Version and license").clicked();
                 let percent = format!("{}%", zoom.percent());
                 for (label, tip, req) in [
                     ("-", "Zoom out", ZoomRequest::Out),
@@ -134,7 +143,7 @@ pub fn show(ctx: &Context, zoom: &mut BakedZoom, sources: &mut Sources, hosted: 
                 }
             });
         });
-    midi
+    clicked
 }
 
 /// Edge under `p` that a press would resize.
@@ -182,8 +191,10 @@ mod tests {
         let ctx = Context::default();
         let mut zoom = BakedZoom::default();
         let _ = ctx.run(Default::default(), |ctx| {
-            assert!(!show(ctx, &mut zoom, &mut Sources::default(), false));
-            assert!(!show(ctx, &mut zoom, &mut Sources::default(), true));
+            for hosted in [false, true] {
+                let clicked = show(ctx, &mut zoom, &mut Sources::default(), hosted);
+                assert_eq!(clicked, Clicked::default());
+            }
             resize_edges(ctx);
         });
         assert!(zoom.request.is_none());

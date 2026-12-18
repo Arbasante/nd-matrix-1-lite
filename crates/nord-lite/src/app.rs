@@ -49,6 +49,8 @@ pub struct LiteApp {
     banks: Banks,
     tabs: Tabs,
     setup: Setup,
+    /// The ABOUT window is open.
+    about: bool,
     output: AudioOutput,
     /// Number of the engine that has the settings (`OutputView::generation`).
     engine: u32,
@@ -167,6 +169,7 @@ impl LiteApp {
             tabs: Tabs::new(cli.tab.unwrap_or(saved.sections.tab)),
             sections,
             setup: Setup::new(cli.setup),
+            about: false,
             output,
             engine: 0,
             firmware: fw,
@@ -374,12 +377,15 @@ impl LiteApp {
     }
 
     fn draw(&mut self, ctx: &egui::Context) {
-        self.setup.open ^= bar::show(
+        let clicked = bar::show(
             ctx,
             &mut self.panel.baked_zoom,
             &mut self.sources,
             self.hosted,
         );
+        self.setup.open ^= clicked.setup;
+        self.about ^= clicked.about;
+        crate::about::show(ctx, &mut self.about);
         let now = Bank::of(&self.slots, &self.sections, &self.effects);
         self.mixer.banks = BankView {
             current: self.banks.current,

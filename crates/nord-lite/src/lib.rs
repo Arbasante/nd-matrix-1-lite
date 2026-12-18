@@ -5,6 +5,7 @@
 // Without its own window (the plugin) what only a window needs is not called.
 #![cfg_attr(not(feature = "window"), allow(dead_code))]
 
+pub mod about;
 pub mod app;
 pub mod audio_check;
 pub mod banks;
