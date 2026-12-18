@@ -11,6 +11,7 @@ mod channel;
 use super::Stage4Engine;
 use crate::fx::peak_guard::PeakGuard;
 use crate::piano::downstream::layer_gain;
+use crate::piano::hifi::voices::VoiceGroup;
 use crate::piano::{NpnoSound, PianoLayer, PianoTimbre, VelocityTouch};
 use crate::render_pool::{RenderPool, MAX_CHUNK};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -24,6 +25,13 @@ pub const RACK_CHANNELS: usize = 8;
 /// Pianos a channel can play together (D313). The second piano of channel `i` has the address
 /// `i + RACK_CHANNELS` in [`PianoRack::edit`] and [`PianoRack::replace_sound`].
 pub const RACK_PARTS: usize = 2;
+/// Voices one pool item renders. ASSUMED: 8, so the 64 voices of one piano make 8 items, enough to
+/// keep every render thread busy, while an item stays long against handing it out. `piano-hifi` of
+/// `nord_core::bench` with 1 and 4 threads compares.
+const VOICES_PER_ITEM: usize = 8;
+/// Items of one voice pass; past it the calling thread renders the rest at once. ASSUMED: the pool
+/// counts at most 255; 8 channels x 2 pianos x 8 groups = 128 fit.
+const MAX_VOICE_ITEMS: usize = RACK_CHANNELS * RACK_PARTS * 8;
 
 /// Level of a new channel. ASSUMED: the start level of Piano A in the full application.
 pub const RACK_LEVEL: f32 = 0.90;
@@ -209,6 +217,7 @@ impl PianoRack {
     /// Mix of `n` frames (at most [`MAX_CHUNK`]), the channels spread over `pool`. Same bits as `n`
     /// calls of [`Self::render_frame`]. Returns the share for the effects; [`Self::dry`] has the rest.
     pub(super) fn render_block(&mut self, pool: &mut RenderPool, n: usize) -> &[[f32; 2]] {
+        self.render_voices(pool, n);
         struct Task<'a>(&'a mut Channel, Rates, usize);
         let mut channels = self.channels.iter_mut();
         let rates = self.rates;
@@ -223,6 +232,34 @@ impl PianoRack {
             (self.mix[i], self.dry[i]) = (sum.fx, sum.dry);
         }
         &self.mix[..n]
+    }
+
+    /// The voices of every high-fidelity piano that plays, spread over `pool` in groups, ahead of
+    /// the channels, which then only add them up (`piano/hifi/voices.rs`). Without this, one piano
+    /// with the pedal down was one thread with up to 64 voices on it.
+    fn render_voices(&mut self, pool: &mut RenderPool, n: usize) {
+        let mut items: [Option<VoiceGroup>; MAX_VOICE_ITEMS] = std::array::from_fn(|_| None);
+        let mut count = 0;
+        // The channels that render their layers at all (`Channel::render_block`).
+        let playing = self.channels.iter_mut().filter(|c| !c.idle());
+        for layer in playing.flat_map(|c| c.layers.iter_mut()) {
+            let Some(work) = layer.voice_work(n) else {
+                continue;
+            };
+            for mut group in work.groups(VOICES_PER_ITEM) {
+                match items.get_mut(count) {
+                    Some(slot) => *slot = Some(group),
+                    None => group.render(),
+                }
+                count += 1;
+            }
+        }
+        let count = count.min(MAX_VOICE_ITEMS);
+        pool.run(&mut items[..count], |g| {
+            if let Some(g) = g {
+                g.render();
+            }
+        });
     }
 
     /// Frame `i` of the last [`Self::render_block`] past the effects.

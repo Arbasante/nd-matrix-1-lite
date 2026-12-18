@@ -1,22 +1,19 @@
-//! Block render of the high-fidelity engine: voice after voice, then the sum frame after frame.
+//! Block render of the high-fidelity engine: the voices (`voices.rs`), added up in voice order,
+//! then the strings and the layer frame after frame.
 
-use super::kernel::Kernel;
-use super::read::{add, Run};
+use super::voices::render_voice;
 use super::{damper, Hifi};
-use crate::piano::key_up_level::LevelFollower;
-use crate::piano::{downstream, PianoLayer, PianoVoice};
+use crate::piano::{PianoLayer, PianoVoice};
 
 /// Fall of the key-up sample in seconds and of released notes (normal, soft).
 /// ASSUMED: the constants of the default engine (`piano.rs`).
 const KEY_UP_S: f32 = 1.15;
 const RELEASE_S: f32 = 0.080;
 const SOFT_RELEASE_S: f32 = 0.180;
-/// Envelope at which a voice ends, as in the default engine (-80 dB).
-const SILENT: f32 = 1e-4;
 
 impl PianoVoice {
     /// Envelope factor per frame, constant until the next key or pedal move.
-    fn fall(&self, tail_s: f32, sample_rate: f32) -> f32 {
+    pub(super) fn fall(&self, tail_s: f32, sample_rate: f32) -> f32 {
         let over = |seconds: f32| (-1.0 / (seconds * sample_rate)).exp();
         if self.is_release_sample {
             over(KEY_UP_S)
@@ -41,7 +38,7 @@ impl PianoVoice {
 
 impl PianoLayer {
     /// Renders `out` (at most `MAX_CHUNK` frames). Allocation free. The result does not depend on
-    /// how the frames are cut into blocks.
+    /// how the frames are cut into blocks, nor on who rendered the voices (`voices.rs`).
     pub(in crate::piano) fn render_hifi(&mut self, out: &mut [[f32; 2]]) {
         // Taken out for the time of the call, so the voices can be borrowed beside it.
         let Some(mut h) = self.hifi.take() else {
@@ -49,7 +46,39 @@ impl PianoLayer {
         };
         let n = out.len();
         out.fill([0.0; 2]);
+        debug_assert!(
+            !h.ahead || h.block.frames == n,
+            "voices prepared for another block"
+        );
+        if !(h.ahead && h.block.frames == n) {
+            self.begin_hifi_block(&mut h, n);
+            let sound = self.sound.as_deref();
+            for (k, v) in self.voices.iter_mut().enumerate() {
+                if v.active {
+                    let buf = &mut h.voice_out[k][..n];
+                    h.voice_len[k] = render_voice(v, sound, &h.block, &h.lifts[..n], buf);
+                }
+            }
+        }
+        h.ahead = false;
+        self.mix_voices(&mut h, out);
+        if h.strings_on {
+            h.strings.run(&h.all[..n], &h.own, out);
+        }
+        self.hifi = Some(h);
 
+        for o in out {
+            if self.steal_fade.is_active() {
+                let [l, r] = self.steal_fade.tick();
+                *o = [o[0] + l, o[1] + r];
+            }
+            *o = self.finish_frame(*o, true, None);
+        }
+    }
+
+    /// Start of a block of `n` frames: the damper lift at each frame, the strings of the held keys
+    /// and what the voices share. No voice has written yet.
+    pub(super) fn begin_hifi_block(&self, h: &mut Hifi, n: usize) {
         let goal = if self.damper_pedal_down {
             1.0
         } else if self.damper_half {
@@ -64,90 +93,36 @@ impl PianoLayer {
             }
             *lift = h.lift;
         }
+        h.strings_on = self.follow_strings(h, n);
+        h.voice_len.fill(0);
+        h.block = self.voice_block(n);
+    }
 
-        let strings = self.follow_strings(&mut h, n);
+    /// Adds the voices' outputs into `out` in voice order, and what they give the strings of the
+    /// held keys.
+    fn mix_voices(&self, h: &mut Hifi, out: &mut [[f32; 2]]) {
         let octave = self.octave_shift.clamp(-2, 2) * 12;
-        let unison = match self.unison {
-            0 => None,
-            1 => Some(3.5),
-            2 => Some(7.0),
-            _ => Some(11.5),
-        };
-        let unison = unison.map(|cents: f64| (cents / 1200.0).exp2());
-        let follow = LevelFollower::coefficient(self.sample_rate);
-        let recorded = self.is_recorded();
-        let scale = downstream::receiver_path_sample_scale();
-        let kernel = Kernel::shared();
-        for v in self.voices.iter_mut().filter(|v| v.active) {
-            let step = v.sample_step * self.bend_ratio;
-            let run = Run {
-                bank: kernel.bank(step),
-                step,
-                twin: unison.filter(|_| !v.is_release_sample).map(|u| step * u),
-                lift: &h.lifts[..n],
-                sample_rate: self.sample_rate,
-            };
-            let sum = &mut h.sum[..n];
-            sum.fill([0.0; 2]);
-            let mut sounding = false;
-            for part in v.parts.iter_mut() {
-                if let Some(stroke) = self
-                    .sound
-                    .as_ref()
-                    .and_then(|s| s.strokes.get(part.stroke as usize))
-                {
-                    sounding |= add(part, stroke, &run, sum);
-                }
+        for (k, v) in self.voices.iter().enumerate() {
+            let frames = h.voice_len[k];
+            if frames == 0 {
+                continue;
             }
-            // A recorded tail fades as it was recorded (`recorded.rs`).
-            let fall = if recorded && v.is_release_sample {
-                1.0
-            } else {
-                v.fall(self.release_tail_s, self.sample_rate)
-            };
-            let level = v.amp * v.gain * scale;
             let key = u8::try_from(i16::from(v.note) + i16::from(octave)).unwrap_or(0);
-            let place = h.strings.slot(key).filter(|_| strings);
-            for (i, (o, [l, r])) in out.iter_mut().zip(sum).enumerate() {
-                if !v.releasing {
-                    v.follower.tick((l.abs() + r.abs()) * v.env, follow);
-                }
-                let g = level * v.env;
-                v.last_out = [*l * g, *r * g];
-                o[0] += v.last_out[0];
-                o[1] += v.last_out[1];
-                if strings {
+            let place = h.strings.slot(key).filter(|_| h.strings_on);
+            let voice = &h.voice_out[k][..frames];
+            for (i, (o, x)) in out.iter_mut().zip(voice).enumerate() {
+                o[0] += x[0];
+                o[1] += x[1];
+                if h.strings_on {
                     // With the pedal down the recording has the ring of all strings in it.
                     let left = if v.parts.open { 1.0 - h.lifts[i] } else { 1.0 };
-                    let x = 0.5 * (v.last_out[0] + v.last_out[1]) * left * self.string_res_gain;
+                    let x = 0.5 * (x[0] + x[1]) * left * self.string_res_gain;
                     h.all[i] += x;
                     if let Some(place) = place {
                         h.own[place][i] += x;
                     }
                 }
-                v.env *= fall;
-                if v.env < SILENT {
-                    sounding = false;
-                    break;
-                }
             }
-            if !sounding {
-                v.active = false;
-                v.releasing = false;
-                v.sostenuto_held = false;
-            }
-        }
-        if strings {
-            h.strings.run(&h.all[..n], &h.own, out);
-        }
-        self.hifi = Some(h);
-
-        for o in out {
-            if self.steal_fade.is_active() {
-                let [l, r] = self.steal_fade.tick();
-                *o = [o[0] + l, o[1] + r];
-            }
-            *o = self.finish_frame(*o, true, None);
         }
     }
 

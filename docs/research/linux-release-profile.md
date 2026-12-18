@@ -118,6 +118,32 @@ The pool splits work by layer, so one piano with every voice sounding stays on o
 0.5 us of CPU per voice and sample. That is the bottleneck to work on (profile the voice and its
 FX; render voices of one layer in parallel and sum them in a fixed order so the bits stay the same).
 
+## The voices of one piano over the pool (high-fidelity engine)
+
+`engine/piano_rack/mod.rs` `render_voices` runs before the channel pass: every high-fidelity
+piano of a playing channel hands out its sounding voices in groups of 8
+(`PianoLayer::voice_work`, `piano/hifi/voices.rs`); the pool renders the groups, each voice into a
+buffer of its own, and the channel pass adds the buffers in voice order. Same additions in the same
+order as before, so the bits do not change: `piano::hifi::voices::tests` renders the groups
+backwards and compares with the layer alone; `engine::piano_rack::tests::
+the_voices_of_one_pedalled_piano_spread_over_the_pool_with_the_same_bits` compares the pooled rack
+with frame-by-frame rendering (50 notes, pedal down, 4 threads).
+
+Measured 2026-12-18 (release profile, 4 threads, one channel with the pedal down and 64 voices,
+`bench_piano_poly::piano_rack_engine` with the other seven channels emptied; 2000 timed blocks,
+three alternating runs; the player's ND Matrix was open meanwhile at about 1.8 cores, so absolute
+numbers carry that noise). Load = block time / deadline; output hash identical before and after
+at every size:
+
+| Buffer | Before: mean / p99 / max | After: mean / p99 / max |
+|---|---|---|
+| 256 (5.33 ms) | 99 % / 116 % / 133-149 % | 45-48 % / 55-60 % / 64-83 % |
+| 128 (2.67 ms) | 104 % / 220 % / 449 % | 53 % / 60 % / 109 % |
+| 64 (1.33 ms) | 101 % / 125 % / 190 % | 55 % / 69 % / 159 % |
+
+The default engine (Piano A outside the rack, `piano-poly`) is unchanged: its voices still render
+frame by frame on one thread.
+
 ## Implications
 
 - About 17 % less CPU time per rendered block on the reference machine, identical sound: more
@@ -130,5 +156,5 @@ FX; render voices of one layer in parallel and sum them in a fixed order so the 
 - Measure the live xrun count (MIDI / AUDIO window meter) at a 64-frame JACK buffer before and
   after on the same machine.
 - Possibly make JACK the first-run default on Linux when `libjack` (PipeWire) answers.
-- Profile the piano voice path (`perf` with `perf_event_paranoid` 2 is enough for user space) and
-  split the voices of one layer over the render pool.
+- Profile the piano voice path (`perf` with `perf_event_paranoid` 2 is enough for user space).
+- The same voice split for the default engine (Piano A, Piano B outside the rack).

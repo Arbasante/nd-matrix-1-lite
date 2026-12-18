@@ -103,7 +103,7 @@ impl Channel {
         }
     }
 
-    fn idle(&self) -> bool {
+    pub(super) fn idle(&self) -> bool {
         self.layers.iter().all(PianoLayer::is_idle)
     }
 

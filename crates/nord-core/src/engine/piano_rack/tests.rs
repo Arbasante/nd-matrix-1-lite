@@ -277,3 +277,31 @@ fn meters_follow_the_channel_and_out_of_range_is_ignored() {
     rack.edit(2 * RACK_CHANNELS, RackEdit::Trim(0.0));
     assert!(rack.replace_sound(99, tone(1.0)).is_some());
 }
+
+#[test]
+fn the_voices_of_one_pedalled_piano_spread_over_the_pool_with_the_same_bits() {
+    let mut a = engine_with(2, true);
+    a.handle_midi(MidiEvent::ControlChange {
+        channel: 0,
+        controller: cc::SUSTAIN_PEDAL,
+        value: 127,
+    });
+    (30..80).for_each(|n| note(&mut a, n, true));
+    let sounding = a.piano_rack_mut().expect("rack").active_voice_count();
+    assert!(
+        sounding > 2 * VOICES_PER_ITEM,
+        "{sounding} voices make several groups"
+    );
+    let mut b = a.clone();
+    let mut pool = RenderPool::new(4, || {});
+    for frames in [256usize, 17, 512, 100] {
+        b.render_frames(&mut pool, frames, |_, f| {
+            assert_eq!(
+                f.map(f32::to_bits),
+                a.render_frame_multi().map(f32::to_bits)
+            );
+        });
+    }
+    let rack = |e: &mut Stage4Engine| e.piano_rack_mut().expect("rack").active_voice_count();
+    assert_eq!(rack(&mut a), rack(&mut b));
+}

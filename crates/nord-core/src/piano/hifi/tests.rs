@@ -47,7 +47,7 @@ fn grand() -> Arc<NpnoSound> {
     Arc::new(s)
 }
 
-fn layer(hifi: bool) -> PianoLayer {
+pub(super) fn layer(hifi: bool) -> PianoLayer {
     let mut p = PianoLayer::new(FS);
     p.string_resonance_enabled = false;
     p.pedal_noise_enabled = false;

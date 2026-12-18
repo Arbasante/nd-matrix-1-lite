@@ -22,11 +22,12 @@ mod read;
 mod render;
 mod strings;
 mod voice;
+pub mod voices;
 
 #[cfg(test)]
 mod tests;
 
-use super::PianoLayer;
+use super::{PianoLayer, MAX_PIANO_VOICES};
 use crate::render_pool::MAX_CHUNK;
 
 /// Most strokes of one voice: two strengths, each with the dampers down and up.
@@ -97,9 +98,17 @@ pub(super) struct Hifi {
     /// How far the dampers are lifted, `0..=1`, and its smoothing.
     lift: f32,
     lift_k: f32,
-    /// Work space of one block: `lift` per frame and the sum of a voice's strokes.
+    /// `lift` at each frame of the block.
     lifts: [f32; MAX_CHUNK],
-    sum: [[f32; 2]; MAX_CHUNK],
+    /// Output of each voice in the block and the frames it wrote (0: silent), added up in voice
+    /// order (`voices.rs`).
+    voice_out: [[[f32; 2]; MAX_CHUNK]; MAX_PIANO_VOICES],
+    voice_len: [usize; MAX_PIANO_VOICES],
+    /// What the voices of the block share; `ahead` once they were rendered by the caller.
+    block: voices::Block,
+    ahead: bool,
+    /// Some string of a held key rings in this block.
+    strings_on: bool,
     /// Strings of the held keys, the notes of each of those keys, and all notes, as
     /// far as they drive strings.
     strings: strings::Strings,
@@ -117,7 +126,11 @@ impl PianoLayer {
             lift: 0.0,
             lift_k: 1.0 - (-1.0 / (LIFT_S * self.sample_rate)).exp(),
             lifts: [0.0; MAX_CHUNK],
-            sum: [[0.0; 2]; MAX_CHUNK],
+            voice_out: [[[0.0; 2]; MAX_CHUNK]; MAX_PIANO_VOICES],
+            voice_len: [0; MAX_PIANO_VOICES],
+            block: voices::Block::default(),
+            ahead: false,
+            strings_on: false,
             strings: Default::default(),
             own: [[0.0; MAX_CHUNK]; strings::STRINGS],
             all: [0.0; MAX_CHUNK],
