@@ -47,6 +47,57 @@ sudo usermod -aG audio "$USER"
 En **MIDI / AUDIO** elige el driver **JACK / PipeWire** para la menor latencia. El tamaño del buffer
 lo pone PipeWire; por ejemplo, 64 muestras: `pw-metadata -n settings 0 clock.force-quantum 64`.
 
+## Descargar desde la terminal
+
+El repositorio es privado: la descarga pide tu cuenta de GitHub. Con [GitHub CLI](https://cli.github.com)
+(una vez: `gh auth login`):
+
+**Windows (PowerShell):**
+
+```powershell
+gh release download v0.2.0 -R Arbasante/nd-matrix-1-lite -p "*Windows-Setup.exe" -D $env:TEMP --clobber
+Start-Process (Get-ChildItem "$env:TEMP\ND-Matrix-1-Lite-*-Windows-Setup.exe").FullName -Wait
+```
+
+**Debian / Ubuntu:**
+
+```bash
+gh release download v0.2.0 -R Arbasante/nd-matrix-1-lite -p '*.deb' -D /tmp --clobber
+sudo apt install /tmp/nd-matrix-1-lite_*_amd64.deb
+```
+
+**Fedora:**
+
+```bash
+gh release download v0.2.0 -R Arbasante/nd-matrix-1-lite -p '*.rpm' -D /tmp --clobber
+sudo dnf install /tmp/nd-matrix-1-lite-*.x86_64.rpm
+```
+
+**Otra distribución** (sin instalar, todo en una carpeta):
+
+```bash
+gh release download v0.2.0 -R Arbasante/nd-matrix-1-lite -p '*linux-x86_64.tar.gz' -D /tmp --clobber
+tar -xzf /tmp/nd-matrix-1-lite-*-linux-x86_64.tar.gz -C ~
+```
+
+## Usar sin DAW (standalone)
+
+Desde el menú de inicio (Windows) o el menú de aplicaciones (Linux): **ND Matrix 1 Lite**. Desde la
+terminal:
+
+| | Windows (PowerShell) | Linux |
+|---|---|---|
+| Abrir | `& "$env:ProgramFiles\ND Matrix 1 Lite\nd-matrix-1-lite.exe"` | `nd-matrix-1-lite` |
+| Abrir con una carpeta o banco de sonidos | `& "$env:ProgramFiles\ND Matrix 1 Lite\nd-matrix-1-lite.exe" "D:\Sonidos"` | `nd-matrix-1-lite ~/Sonidos` |
+| Abrir con la ventana MIDI / AUDIO | `... nd-matrix-1-lite.exe --setup` | `nd-matrix-1-lite --setup` |
+| Ver las salidas de audio | `... nd-matrix-1-lite.exe --audio-check ""` | `nd-matrix-1-lite --audio-check ""` |
+
+Con el `.tar.gz`, en Linux: `~/nd-matrix-1-lite-0.2.0-linux-x86_64/nd-matrix-1-lite`.
+
+Al abrirlo por primera vez: **MIDI / AUDIO** → elige tu teclado MIDI y la salida de audio (en Windows,
+**WASAPI exclusive** da la menor latencia; en Linux, **JACK / PipeWire**). Después **OPEN SOUNDS** →
+la carpeta o el banco con tus sonidos.
+
 ## En un DAW
 
 Busca **ND Matrix 1 Lite** entre los instrumentos (VST3 o CLAP; si no sale, vuelve a escanear los
