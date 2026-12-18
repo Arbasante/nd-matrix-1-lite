@@ -8,6 +8,9 @@ here=$PWD/packaging/linux
 name=nd-matrix-1-lite
 title="ND Matrix 1 Lite"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+# RPM release number: raise it (RELEASE=2 packaging/linux/build.sh) to rebuild the same version
+# as an update of an installed package.
+release=${RELEASE:-1}
 summary="Pianos, organ, synth and effects for playing live, alone or in a DAW"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -65,7 +68,7 @@ tree "$rpm" usr/lib64
 cat > "$work/$name.spec" <<SPEC
 Name: $name
 Version: $version
-Release: 1
+Release: $release
 Summary: $summary
 License: PolyForm-Noncommercial-1.0.0
 BuildArch: x86_64
@@ -96,7 +99,7 @@ cp -a "$rpm/." "%{buildroot}/"
 %config(noreplace) /etc/security/limits.d/95-$name.conf
 SPEC
 rpmbuild -bb --target x86_64 --define "_topdir $work/rpmbuild" --define "_rpmdir $work/out" "$work/$name.spec"
-cp "$work"/out/x86_64/*.rpm "dist/$name-$version-1.x86_64.rpm"
+cp "$work"/out/x86_64/*.rpm "dist/$name-$version-$release.x86_64.rpm"
 
 # --- Any other distribution: program and plugins to copy by hand
 tar=$work/$name-$version-linux-x86_64
