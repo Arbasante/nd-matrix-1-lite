@@ -10,7 +10,7 @@
 //! whole layers: without this split, one piano was one thread however many cores there are.
 
 use super::kernel::Kernel;
-use super::read::{add, Run};
+use super::read::{add, Run, Weights};
 use super::Hifi;
 use crate::piano::{downstream, key_up_level::LevelFollower, NpnoSound, PianoLayer, PianoVoice};
 use crate::render_pool::MAX_CHUNK;
@@ -92,6 +92,7 @@ pub(super) fn render_voice(
     b: &Block,
     lifts: &[f32],
     buf: &mut [[f32; 2]],
+    weights: &mut Weights,
 ) -> usize {
     let step = v.sample_step * b.bend;
     let run = Run {
@@ -102,10 +103,11 @@ pub(super) fn render_voice(
         sample_rate: b.sample_rate,
     };
     buf.fill([0.0; 2]);
+    weights.clear();
     let mut sounding = false;
     for part in v.parts.iter_mut() {
         if let Some(stroke) = sound.and_then(|s| s.strokes.get(part.stroke as usize)) {
-            sounding |= add(part, stroke, &run, buf);
+            sounding |= add(part, stroke, &run, buf, weights);
         }
     }
     // A recorded tail fades as it was recorded (`recorded.rs`).
@@ -191,10 +193,13 @@ impl VoiceGroup<'_> {
     /// Renders the sounding voices of the group. Allocation free.
     pub fn render(&mut self) {
         let n = self.lifts.len();
+        // About 26 KB, on the stack of the thread that renders the group.
+        let mut weights = Weights::new();
         let all = self.voices.iter_mut().zip(self.out.iter_mut());
         for ((v, out), len) in all.zip(self.len.iter_mut()) {
             if v.active {
-                *len = render_voice(v, self.sound, self.block, self.lifts, &mut out[..n]);
+                let (sound, block, lifts) = (self.sound, self.block, self.lifts);
+                *len = render_voice(v, sound, block, lifts, &mut out[..n], &mut weights);
             }
         }
     }

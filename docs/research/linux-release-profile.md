@@ -144,6 +144,34 @@ at every size:
 The default engine (Piano A outside the rack, `piano-poly`) is unchanged: its voices still render
 frame by frame on one thread.
 
+## Real pianos, shared reading weights and six threads (2026-12-18)
+
+A player's glitches with two layered channels (Live 7, a preset of two pianos, and Jealous
+Upright, high fidelity, string resonance on, 128 frames) led to a run with those pianos, loaded
+from the factory bank: chords of 4 to 8 notes every 100 to 250 ms, the pedal down 3 s and up
+0.15 s, 40 s, up to 192 voices; ND Matrix closed.
+
+- Output bits: the pooled render of 0.2.2 gives the hash of 0.2.1 (`6980b8f4a39ceb8a` for the
+  upright alone with 2, 3 and 4 threads). With one thread the frame-by-frame path gives another
+  hash, in 0.2.1 as well, so that difference predates the voice split.
+- `piano/hifi/read.rs` `Weights`: the strokes of a voice move in step, so the first computes the
+  24 reading weights of a frame and the others reuse them when the position has the same bits.
+  Same hash.
+- A build for x86-64-v3 (AVX2, FMA) gives the same bits and no gain (101-106 % against 100 %),
+  so the generic target stays.
+
+| Both channels, 128 frames | mean | p99 | max |
+|---|---|---|---|
+| 0.2.2, 4 threads | 115-116 % | 181-182 % | 207-214 % |
+| shared weights, 4 threads | 100-101 % | 143-144 % | 168-173 % |
+| shared weights, 6 threads | 84 % | 133 % | 156 % |
+| Jealous Upright alone, 0.2.1 / 0.2.2, 4 threads | 157 % / 64 % | 273 % / 105 % | 354 % / 123 % |
+
+`render_pool/threads.rs` now defaults to half the logical cores (6 here), at least
+`min(cores, 4)`, at most 6. This load stays above the deadline: three high-fidelity pianos with
+the pedal held all the time need more than six cores of this processor. Play of the player's own
+showed a mean meter load of 64 % with 0.2.2.
+
 ## Implications
 
 - About 17 % less CPU time per rendered block on the reference machine, identical sound: more
@@ -158,3 +186,5 @@ frame by frame on one thread.
 - Possibly make JACK the first-run default on Linux when `libjack` (PipeWire) answers.
 - Profile the piano voice path (`perf` with `perf_event_paranoid` 2 is enough for user space).
 - The same voice split for the default engine (Piano A, Piano B outside the rack).
+- Voices past what the processor can render in time still glitch. A limit on the voices of the
+  rack, stealing the quietest held notes when exceeded, would trade them for clean output.

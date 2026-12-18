@@ -53,10 +53,11 @@ impl PianoLayer {
         if !(h.ahead && h.block.frames == n) {
             self.begin_hifi_block(&mut h, n);
             let sound = self.sound.as_deref();
+            let weights = &mut h.weights;
             for (k, v) in self.voices.iter_mut().enumerate() {
                 if v.active {
                     let buf = &mut h.voice_out[k][..n];
-                    h.voice_len[k] = render_voice(v, sound, &h.block, &h.lifts[..n], buf);
+                    h.voice_len[k] = render_voice(v, sound, &h.block, &h.lifts[..n], buf, weights);
                 }
             }
         }

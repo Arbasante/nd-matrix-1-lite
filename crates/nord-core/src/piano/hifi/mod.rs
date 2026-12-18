@@ -109,6 +109,8 @@ pub(super) struct Hifi {
     ahead: bool,
     /// Some string of a held key rings in this block.
     strings_on: bool,
+    /// Reading weights of the voice being rendered here.
+    weights: read::Weights,
     /// Strings of the held keys, the notes of each of those keys, and all notes, as
     /// far as they drive strings.
     strings: strings::Strings,
@@ -131,6 +133,7 @@ impl PianoLayer {
             block: voices::Block::default(),
             ahead: false,
             strings_on: false,
+            weights: read::Weights::new(),
             strings: Default::default(),
             own: [[0.0; MAX_CHUNK]; strings::STRINGS],
             all: [0.0; MAX_CHUNK],
