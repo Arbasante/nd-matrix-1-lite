@@ -143,14 +143,7 @@ fn format_rows(ui: &mut Ui, v: &OutputView, s: &mut OutputSetup, rate: u32) {
             ui.end_row();
         }
     }
-    if v.setup.driver == Driver::Jack {
-        ui.label("Latency (buffer)");
-        let text = "set by PipeWire or JACK";
-        let tip = "With PipeWire, in a terminal: pw-metadata -n settings 0 clock.force-quantum 64";
-        ui.colored_label(NOTE, text).on_hover_text(tip);
-        ui.end_row();
-        return;
-    }
+    // JACK takes the same sizes as the mixer on Linux: the program asks the server for it.
     let sizes = if exclusive { &DIRECT[..] } else { &MIXED[..] };
     let default = if cfg!(target_os = "linux") {
         "Standard (256)"

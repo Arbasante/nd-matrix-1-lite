@@ -48,33 +48,8 @@ impl Plan {
         })
     }
 
-    /// The JACK server, whose sound card, rate and buffer are set there.
-    #[cfg(target_os = "linux")]
-    pub fn jack() -> Result<Self, String> {
-        let host = cpal::host_from_id(cpal::HostId::Jack).map_err(|e| e.to_string())?;
-        let device = host
-            .default_output_device()
-            .ok_or("no JACK server answers (PipeWire needs the package pipewire-jack)")?;
-        let config = device.default_output_config().map_err(|e| e.to_string())?;
-        Ok(Self {
-            driver: Driver::Jack,
-            device,
-            name: "JACK".into(),
-            config,
-        })
-    }
-
     pub fn rate(&self) -> u32 {
         self.config.sample_rate().0
-    }
-
-    /// The buffer when the device has exactly one.
-    #[cfg(target_os = "linux")]
-    pub fn fixed_frames(&self) -> Option<u32> {
-        match self.config.buffer_size() {
-            cpal::SupportedBufferSize::Range { min, max } if min == max => Some(*min),
-            _ => None,
-        }
     }
 
     pub fn channels(&self) -> usize {

@@ -42,6 +42,10 @@ enum Stream {
     Exclusive {
         _stream: super::exclusive::Stream,
     },
+    #[cfg(target_os = "linux")]
+    Jack {
+        _stream: super::jack::Stream,
+    },
 }
 
 struct Worker {
@@ -87,8 +91,9 @@ const LINUX_FRAMES: u32 = 256;
 /// What to try for `setup`, in order: the wish, the same device through the mixer, the default.
 fn attempts(setup: &OutputSetup) -> Vec<OutputSetup> {
     let mut setup = setup.clone();
-    // What ALSA calls its default are 100 ms, far too late for playing live.
-    if cfg!(target_os = "linux") && setup.driver == Driver::Shared {
+    // What ALSA calls its default are 100 ms, and PipeWire runs JACK at 1024 frames (21 ms) unless
+    // a program asks for less: both far too late for playing live.
+    if cfg!(target_os = "linux") && matches!(setup.driver, Driver::Shared | Driver::Jack) {
         setup.frames = setup.frames.or(Some(LINUX_FRAMES));
     }
     let mixer = OutputSetup {
@@ -205,12 +210,9 @@ impl Worker {
         }
         #[cfg(target_os = "linux")]
         if setup.driver == Driver::Jack {
-            let plan = shared::Plan::jack()?;
-            let lease = self.lend(plan.rate(), plan.channels());
-            // The buffer is the server's.
-            let (stream, mut playing) = plan.open(None, lease, lost)?;
-            playing.frames = plan.fixed_frames();
-            self.stream = Some(Stream::Shared { _stream: stream });
+            let lease_for = |rate| self.lend(rate, 2);
+            let (stream, playing) = super::jack::open(setup.frames, lease_for, lost)?;
+            self.stream = Some(Stream::Jack { _stream: stream });
             return Ok(playing);
         }
         if setup.driver == Driver::Jack {
@@ -313,6 +315,20 @@ mod tests {
         } else {
             assert_eq!(plain.len(), 1);
         }
+    }
+
+    #[test]
+    fn jack_without_a_choice_asks_for_the_standard_buffer_and_keeps_a_choice() {
+        let jack = |frames| OutputSetup {
+            driver: Driver::Jack,
+            frames,
+            ..OutputSetup::default()
+        };
+        let first = |s: OutputSetup| attempts(&s)[0].frames;
+        if cfg!(target_os = "linux") {
+            assert_eq!(first(jack(None)), Some(LINUX_FRAMES));
+        }
+        assert_eq!(first(jack(Some(128))), Some(128));
     }
 
     #[test]

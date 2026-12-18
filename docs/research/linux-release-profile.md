@@ -75,6 +75,49 @@ Test: `audio::priority::tests::a_thread_is_raised_only_on_the_first_call`.
 
 Not covered: a load test with notes held (needs a MIDI keyboard), and a run on another machine.
 
+## JACK buffer chosen in the program
+
+`cpal`'s JACK host keeps its client private, so the buffer was the server's: PipeWire runs JACK
+clients at 1024 frames (21 ms) unless something asks for less. `audio/output/jack.rs` is a JACK
+client of its own that calls `jack_set_buffer_size` with the size chosen in MIDI / AUDIO (64 to
+4096 frames; no choice = 256). PipeWire's JACK library turns that into `node.force-quantum` of the
+program's node. Checked 2026-12-18: choosing 128 put the graph (program and USB interface) at
+quantum 128 in `pw-top`. Tests: `audio::output::jack::tests`,
+`worker::tests::jack_without_a_choice_asks_for_the_standard_buffer_and_keeps_a_choice`.
+
+## Where the glitches come from: CPU, not the buffer
+
+Reported by the player at 64 frames: `late 24/184209  worst 51.54/1.33 ms  load 35%`. Mean load is
+low, yet one block took 51.5 ms. A 3-minute load test (`aplaymidi` of 5-10 note chords every
+70-180 ms, damper pedal held 1.8 s of every 2, output disconnected) needed about 1.5x the cycle at
+every buffer:
+
+| JACK buffer | busy / cycle (`pw-top` B/Q, typical) | xruns in 3 min |
+|---|---|---|
+| 64 | 1.56-1.61 | 109 202 |
+| 128 | 1.46-1.70 | 50 600 |
+| 256 | 1.45-1.52 | 25 108 |
+
+A larger buffer only spreads the same deficit over fewer cycles. The 51 ms block fits the kernel's
+fair server (Linux 6.12+): when real-time threads keep a core for about a second, normal tasks get
+50 ms of it, and the audio thread waits that long (ASSUMED from the 50 ms default of
+`/sys/kernel/debug/sched/fair_server`; not readable without root here).
+
+Offline, same release profile, `nord_core::bench` (128-frame blocks, 2.67 ms deadline), load as
+CPU time / deadline, audio hash identical with 1 and 4 threads:
+
+| Scenario | 1 thread | 4 threads (`RenderPool`) |
+|---|---|---|
+| typical (Scene I, 10 keys) | 124.6 % | 48.3 % |
+| piano-poly (Piano A, 64 voices, pedal) | 147.0 % | 108.6 % |
+| piano-rack (8 channels, every voice) | 837.6 % | 209.2 % |
+| piano-hifi | 1710.0 % | 146.6 % |
+| worst | 431.0 % | 143.2 % |
+
+The pool splits work by layer, so one piano with every voice sounding stays on one thread: about
+0.5 us of CPU per voice and sample. That is the bottleneck to work on (profile the voice and its
+FX; render voices of one layer in parallel and sum them in a fixed order so the bits stay the same).
+
 ## Implications
 
 - About 17 % less CPU time per rendered block on the reference machine, identical sound: more
@@ -87,3 +130,5 @@ Not covered: a load test with notes held (needs a MIDI keyboard), and a run on a
 - Measure the live xrun count (MIDI / AUDIO window meter) at a 64-frame JACK buffer before and
   after on the same machine.
 - Possibly make JACK the first-run default on Linux when `libjack` (PipeWire) answers.
+- Profile the piano voice path (`perf` with `perf_event_paranoid` 2 is enough for user space) and
+  split the voices of one layer over the render pool.

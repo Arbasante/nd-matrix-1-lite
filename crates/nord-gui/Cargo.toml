@@ -17,7 +17,7 @@ path = "src/lib.rs"
 # `app` pulls the native window, audio output and MIDI input. The DAW plugin editor depends on
 # this crate with `default-features = false` to reuse the panel without cpal/midir.
 default = ["app"]
-app = ["dep:cpal", "dep:midir", "dep:windows", "picker"]
+app = ["dep:cpal", "dep:midir", "dep:windows", "dep:jack", "picker"]
 # Native file dialogs (`rfd`), run on a worker thread so a DAW host's UI thread never blocks.
 picker = ["dep:rfd", "dep:wayland-sys"]
 
@@ -29,6 +29,8 @@ wayland-sys = { version = "0.31", features = ["dlopen"], optional = true }
 # JACK, which PipeWire serves too: the shortest way to the sound card. `libjack` is looked for at run
 # time, so a computer without it still starts the program.
 cpal = { version = "0.15", optional = true, features = ["jack"] }
+# Our own JACK client (`audio/output/jack.rs`): the version `cpal` uses, so it can set the buffer.
+jack = { version = "0.11", optional = true, default-features = false }
 # Real-time scheduling of the audio thread, `audio/priority.rs`.
 libc = "0.2"
 

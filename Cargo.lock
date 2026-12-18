@@ -2542,6 +2542,7 @@ dependencies = [
  "crossbeam-channel",
  "egui",
  "image",
+ "jack",
  "libc",
  "midir",
  "nord-core",

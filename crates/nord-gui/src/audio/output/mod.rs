@@ -6,12 +6,15 @@
 //!
 //! - `shared.rs`: the system mixer through `cpal`. Windows sets rate and bits there.
 //!   On Linux that is ALSA (PipeWire or a sound card by itself) or JACK (PipeWire or a JACK server).
+//! - `jack.rs`: JACK (Linux) with the buffer the player chooses.
 //! - `exclusive.rs`: WASAPI exclusive mode (Windows): the device runs at the chosen rate, bits and
 //!   buffer, and no other program can use it meanwhile.
 
 mod bits;
 #[cfg(windows)]
 mod exclusive;
+#[cfg(target_os = "linux")]
+mod jack;
 mod lease;
 mod shared;
 pub mod ui;
