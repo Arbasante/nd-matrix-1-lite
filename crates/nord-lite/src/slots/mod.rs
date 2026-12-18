@@ -35,8 +35,6 @@ pub struct Slot {
     voicing: Option<Strip>,
     /// The effects of `loading` go to the effects bay too.
     effects: bool,
-    /// A preset switched FX on; a plain piano after it switches it off again.
-    was_dry: bool,
     /// Name and type of the pianos that play, for the PIANO tab.
     pub pianos: [Option<(String, Option<PianoCategory>)>; RACK_PARTS],
     /// Why the last load failed.
@@ -252,17 +250,10 @@ impl Slots {
         let choice = slot.loading.take()?;
         let (voicing, effects) = (slot.voicing.take(), std::mem::take(&mut slot.effects));
         let strip = slot.strip;
+        // The FX switch stays as the player left it, preset or not: a preset's effects reach the
+        // effects bay, and the channel goes through them only when its FX is on.
         if let Some(v) = voicing {
-            let mut strip = strip.voiced_as(&v);
-            let wet = choice.preset.is_some() && effects && !self.keep_effects;
-            let slot = &mut self.slots[channel];
-            if wet {
-                slot.was_dry |= !strip.fx;
-                strip.fx = true;
-            } else if choice.preset.is_none() && std::mem::take(&mut slot.was_dry) {
-                strip.fx = false;
-            }
-            self.set_strip(channel, strip, audio);
+            self.set_strip(channel, strip.voiced_as(&v), audio);
         }
         if let Some(second) = choice.second() {
             send(channel + CHANNELS, second.voicing.edits(), audio);

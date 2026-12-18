@@ -224,7 +224,11 @@ fn a_preset_plays_two_pianos_with_its_settings_and_hands_out_its_effects() {
     }
     assert!(chain.expect("effects").delay_on);
     let strip = s.slots[1].strip;
-    assert_eq!((strip.level, strip.octave, strip.fx), (0.5, -1, true));
+    assert_eq!(
+        (strip.level, strip.octave, strip.fx),
+        (0.5, -1, false),
+        "FX stays off"
+    );
     let turned = Strip {
         octave: 0,
         ..s.slots[1].strip
