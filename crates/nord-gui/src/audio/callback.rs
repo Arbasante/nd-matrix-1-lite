@@ -12,7 +12,7 @@ use crossbeam_channel::Receiver;
 use nord_core::bench::STANDALONE_MASTER_VOL;
 use nord_core::engine::{Stage4Engine, VoiceGovernor};
 use nord_core::midi::MidiEvent;
-use nord_core::render_pool::RenderPool;
+use nord_core::render_pool::{flush_denormals, RenderPool};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -99,6 +99,7 @@ impl AudioCallback {
 
     /// Renders into two separate sides, without the queue and the meter of [`Self::run`].
     pub fn render_to(&mut self, left: &mut [f32], right: &mut [f32]) {
+        flush_denormals();
         let (vol, frames) = (self.master_vol, left.len().min(right.len()));
         self.engine
             .render_frames(&mut self.pool, frames, |i, [l, r, ..]| {
@@ -128,6 +129,9 @@ impl AudioCallback {
         }
         // The one-time boost is not part of the first block's timing.
         let t0 = Instant::now();
+        // Every block, in case the driver's thread changes: effect tails must not sink into
+        // denormals (`render_pool/fp_control.rs`).
+        flush_denormals();
         self.drain();
         let t1 = Instant::now();
         let mut stats = BlockStats::default();
@@ -337,6 +341,23 @@ mod tests {
         let mut data = [0.0f32; 6 * 64];
         cb.run(&mut data, render_frame_to_f32);
         assert_eq!(cb.meter.snapshot().frames, 64);
+    }
+
+    #[test]
+    fn a_block_leaves_the_audio_thread_flushing_denormals() {
+        use std::hint::black_box;
+        let tiny = || black_box(black_box(1.0e-30f32) * black_box(1.0e-10f32));
+        let (before, after) = std::thread::spawn(move || {
+            let before = tiny();
+            let (mut cb, _tx) = callback(2);
+            let mut data = [0.0f32; 256];
+            cb.run(&mut data, render_frame_to_f32);
+            (before, tiny())
+        })
+        .join()
+        .unwrap();
+        assert!(before > 0.0, "a fresh thread keeps denormals");
+        assert_eq!(after, 0.0, "effect tails cannot sink into denormals");
     }
 
     #[test]

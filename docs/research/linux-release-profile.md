@@ -204,6 +204,34 @@ gets no key-up sample. The meter shows `voices ≤N` while a cap holds. The stan
 the governor; the plugin does not yet (a host block arrives in pieces cut at MIDI events, so the
 time of one piece is not the load).
 
+## Denormals in the effect tails (2026-12-18, 0.2.4)
+
+Live report: after switching the channels' FX send on and off, `late 314/314  worst 64.22/5.33 ms
+load 300%  voices ≤32`, no sound, Reset did not help. Stack samples of the running process
+(`eu-stack`, symbols from the identical unstripped build) put the audio thread in `pool.run`
+waiting for the layer pass and the work in `FwCabinet::process_block4`, `LayerFxChain`
+(`process_frame_stages`, `process_reverb`) and `MasterBus::clamp_and_reconstruct`. MXCSR of the
+audio thread and of a worker: `0x1FB7`, no FTZ/DAZ, the denormal flag set. Only the plugin wrapper
+turned flushing on. Setting FTZ and DAZ on the running audio thread with `gdb` (the workers copy its
+mode at each job): `pw-top` busy time went to 1.2-1.7 ms of the 5.33 ms quantum and the error
+count stopped. The callback now calls `render_pool::flush_denormals` in every block. The voice cap
+at 32 was the governor reacting to a load that voices did not cause.
+
+## The reference machine was throttled (found 2026-12-18, 22:31)
+
+Three pianos with 0.2.5: `late 17/23491  worst 4.85/2.67 ms  load 56%`. Every core sat at 800 MHz
+(a timed `imul` loop: 787-792 MHz) with governor and EPP `performance`, at 46 °C. MSRs of a busy
+core: `IA32_THERM_STATUS` `0x8837000C` (PROCHOT active and logged, 55 °C under the limit),
+`CORE_PERF_LIMIT_REASONS` `0x00010001` (PROCHOT only, no power limit), `POWER_CTL` bit 0 set.
+SpeedShift, Speedstep and TurboMode are enabled in the BIOS. So the board (OptiPlex 7090) holds the
+processor down; the turbo table allows 3500 MHz with six cores busy. Cause open: power adapter,
+board, or the suspend of that day (11:33 to 12:50).
+
+When it began is unknown. The absolute loads above may come from a throttled processor, and "needs
+more than six cores of this processor" and "the voices are the cause" are not established for full
+speed. Equal hashes and the denormal finding do not depend on the clock. Measure again at full
+speed before tuning the governor.
+
 ## Implications
 
 - About 17 % less CPU time per rendered block on the reference machine, identical sound: more

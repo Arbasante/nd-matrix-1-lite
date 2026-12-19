@@ -10,6 +10,7 @@
 //! is described at [`Shared`].
 
 mod fp_control;
+pub use fp_control::flush_denormals;
 mod threads;
 
 pub use threads::{default_threads, threads_from, MAX_THREADS, THREADS_ENV};
