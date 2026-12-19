@@ -55,28 +55,28 @@ El repositorio es privado: la descarga pide tu cuenta de GitHub. Con [GitHub CLI
 **Windows (PowerShell):**
 
 ```powershell
-gh release download v0.2.3 -R Arbasante/nd-matrix-1-lite -p "*Windows-Setup.exe" -D $env:TEMP --clobber
+gh release download v0.2.4 -R Arbasante/nd-matrix-1-lite -p "*Windows-Setup.exe" -D $env:TEMP --clobber
 Start-Process (Get-ChildItem "$env:TEMP\ND-Matrix-1-Lite-*-Windows-Setup.exe").FullName -Wait
 ```
 
 **Debian / Ubuntu:**
 
 ```bash
-gh release download v0.2.3 -R Arbasante/nd-matrix-1-lite -p '*.deb' -D /tmp --clobber
+gh release download v0.2.4 -R Arbasante/nd-matrix-1-lite -p '*.deb' -D /tmp --clobber
 sudo apt install /tmp/nd-matrix-1-lite_*_amd64.deb
 ```
 
 **Fedora:**
 
 ```bash
-gh release download v0.2.3 -R Arbasante/nd-matrix-1-lite -p '*.rpm' -D /tmp --clobber
+gh release download v0.2.4 -R Arbasante/nd-matrix-1-lite -p '*.rpm' -D /tmp --clobber
 sudo dnf install /tmp/nd-matrix-1-lite-*.x86_64.rpm
 ```
 
 **Otra distribución** (sin instalar, todo en una carpeta):
 
 ```bash
-gh release download v0.2.3 -R Arbasante/nd-matrix-1-lite -p '*linux-x86_64.tar.gz' -D /tmp --clobber
+gh release download v0.2.4 -R Arbasante/nd-matrix-1-lite -p '*linux-x86_64.tar.gz' -D /tmp --clobber
 tar -xzf /tmp/nd-matrix-1-lite-*-linux-x86_64.tar.gz -C ~
 ```
 
@@ -92,7 +92,7 @@ terminal:
 | Abrir con la ventana MIDI / AUDIO | `... nd-matrix-1-lite.exe --setup` | `nd-matrix-1-lite --setup` |
 | Ver las salidas de audio | `... nd-matrix-1-lite.exe --audio-check ""` | `nd-matrix-1-lite --audio-check ""` |
 
-Con el `.tar.gz`, en Linux: `~/nd-matrix-1-lite-0.2.3-linux-x86_64/nd-matrix-1-lite`.
+Con el `.tar.gz`, en Linux: `~/nd-matrix-1-lite-0.2.4-linux-x86_64/nd-matrix-1-lite`.
 
 Al abrirlo por primera vez: **MIDI / AUDIO** → elige tu teclado MIDI y la salida de audio (en Windows,
 **WASAPI exclusive** da la menor latencia; en Linux, **JACK / PipeWire**). Después **OPEN SOUNDS** →

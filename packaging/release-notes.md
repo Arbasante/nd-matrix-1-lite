@@ -1,3 +1,10 @@
+## Novedades de 0.2.4: límite de voces cuando falta CPU
+
+- **Ya no se quiebra ni se congela el sonido con dos pianos en capas y pedal.** Cuando un bloque de audio está por quedarse sin tiempo, el programa apaga en unos 40 ms las notas que menos se oyen: primero las ya soltadas, luego las que solo sostiene el pedal y, por último, las que tienes bajo los dedos. Cuando vuelve a sobrar CPU devuelve las voces poco a poco.
+- Mientras el límite está activo, el medidor de MIDI / AUDIO muestra `voices ≤N`.
+- Si el procesador alcanza, el sonido es el mismo bit a bit que antes: el límite solo actúa cuando hay sobrecarga.
+- Medido con Live 7 + Jealous Upright, FX y pedal en una prueba muy densa a 128 frames: los bloques tarde bajan de 1 054–2 797 a 4 de 15 000.
+
 ## Novedades de 0.2.3
 
 - **El FX del canal se respeta al cambiar de sonido.** Si un canal tiene el FX apagado y cargas otro piano o preset, sigue apagado. Antes, un preset lo encendía.
