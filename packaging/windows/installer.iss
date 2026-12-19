@@ -1,5 +1,5 @@
 ; Makes the Windows installer: the program, and its VST3 and CLAP plugins where every DAW looks.
-; ISCC /DVersion=0.2.4 packaging\windows\installer.iss
+; ISCC /DVersion=0.2.5 packaging\windows\installer.iss
 #ifndef Version
   #error Pass the version: /DVersion=x.y.z
 #endif

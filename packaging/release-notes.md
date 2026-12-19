@@ -1,3 +1,10 @@
+## Novedades de 0.2.5: arreglo del sonido que se congelaba al apagar el FX
+
+- **Corregido:** al apagar el FX de un canal, la cola de la reverb, el delay y el gabinete se quedaba en números diminutos que el procesador calcula hasta 100 veces más lento. La carga subía al 300 %, el audio dejaba de sonar y el botón Reset no lo arreglaba. Ahora esos números se redondean a cero, como ya se hacía dentro del DAW. Medido en el programa abierto: cada bloque pasa de más de 16 ms a 1,6 ms.
+- **Para Windows y Linux por igual:** este arreglo, el límite de voces, el reparto de las voces entre los núcleos, el FX que se respeta al cambiar de sonido y el botón ABOUT. Solo son de Linux la memoria fija en RAM, el buffer de JACK y la prioridad del MIDI en tiempo real.
+- El límite de voces funciona en el programa; en el plugin para DAW todavía no.
+- Las cifras de carga de estas notas se midieron en un equipo cuyo procesador apareció después frenado a 800 MHz por la placa. No se sabe desde cuándo, así que sirven como orientación, no como lo que rinde ese procesador.
+
 ## Novedades de 0.2.4: límite de voces cuando falta CPU
 
 - **Ya no se quiebra ni se congela el sonido con dos pianos en capas y pedal.** Cuando un bloque de audio está por quedarse sin tiempo, el programa apaga en unos 40 ms las notas que menos se oyen: primero las ya soltadas, luego las que solo sostiene el pedal y, por último, las que tienes bajo los dedos. Cuando vuelve a sobrar CPU devuelve las voces poco a poco.
