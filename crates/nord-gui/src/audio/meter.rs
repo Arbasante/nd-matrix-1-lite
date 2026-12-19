@@ -74,6 +74,8 @@ pub struct AudioMeter {
     reset_requested: AtomicBool,
     /// Packed [`ThreadBoost`] of the callback thread (written once, kept over resets).
     boost: AtomicU32,
+    /// Voice cap of the governor now, `0` for none (`nord_core::engine::VoiceGovernor`).
+    voice_cap: AtomicU32,
 }
 
 /// One read of the meter.
@@ -103,6 +105,8 @@ pub struct MeterSnapshot {
     pub clamped: u64,
     /// Scheduling class of the callback thread (empty until the first block).
     pub boost: ThreadBoost,
+    /// Most voices the governor lets sound now; `None` while every voice plays.
+    pub voice_cap: Option<u32>,
 }
 
 impl MeterSnapshot {
@@ -146,7 +150,7 @@ impl MeterSnapshot {
             self.worst_gap_ms,
             self.slow_gaps,
             self.boost.summary()
-        )
+        ) + &self.voice_cap.map_or(String::new(), |c| format!(", voices limited to {c}"))
     }
 }
 
@@ -159,6 +163,12 @@ impl AudioMeter {
     /// Audio thread, once on the first block: what the OS reports for the callback thread.
     pub fn set_boost(&self, b: ThreadBoost) {
         self.boost.store(b.pack(), Relaxed);
+    }
+
+    /// Audio thread, once per callback: the governor's cap (`None` = every voice).
+    pub fn set_voice_cap(&self, cap: Option<usize>) {
+        let word = cap.map_or(0, |c| u32::try_from(c).unwrap_or(u32::MAX).max(1));
+        self.voice_cap.store(word, Relaxed);
     }
 
     /// GUI: zero the counters at the next block (the audio thread is the only one that writes).
@@ -235,6 +245,7 @@ impl AudioMeter {
             over_0db: self.over_0db.load(Relaxed),
             clamped: self.clamped.load(Relaxed),
             boost: ThreadBoost::unpack(self.boost.load(Relaxed)),
+            voice_cap: Some(self.voice_cap.load(Relaxed)).filter(|&c| c > 0),
         }
     }
 }

@@ -10,7 +10,7 @@ use super::priority::boost_current_thread;
 use super::{apply_audio_command, AudioCommand};
 use crossbeam_channel::Receiver;
 use nord_core::bench::STANDALONE_MASTER_VOL;
-use nord_core::engine::Stage4Engine;
+use nord_core::engine::{Stage4Engine, VoiceGovernor};
 use nord_core::midi::MidiEvent;
 use nord_core::render_pool::RenderPool;
 use std::sync::Arc;
@@ -32,6 +32,8 @@ pub struct AudioCallback {
     bin: Bin,
     /// Threads that share the layers of a block.
     pool: RenderPool,
+    /// Voice cap of the piano rack from the time of each block (`VoiceGovernor`).
+    governor: VoiceGovernor,
 }
 
 impl AudioCallback {
@@ -52,6 +54,7 @@ impl AudioCallback {
             last_start: None,
             bin: Bin::inline(),
             pool: RenderPool::serial(),
+            governor: VoiceGovernor::new(),
         }
     }
 
@@ -145,6 +148,7 @@ impl AudioCallback {
         self.engine.publish_telemetry();
         let t3 = Instant::now();
         let ns = |a: Instant, b: Instant| b.duration_since(a).as_nanos() as u64;
+        self.govern(ns(t0, t3), frames);
         self.meter.record(BlockSample {
             frames: (data.len() / self.channels) as u32,
             total_ns: ns(t0, t3),
@@ -155,6 +159,21 @@ impl AudioCallback {
             gap_ns,
             clamped: (self.engine.master_bus.clamped_frames - clamped_before) as u32,
         });
+    }
+}
+
+impl AudioCallback {
+    /// Gives the piano rack the voice cap the time of the last block calls for, and shows it on
+    /// the meter. Plain arithmetic and the rack's voice count: nothing that blocks.
+    fn govern(&mut self, spent_ns: u64, frames: usize) {
+        let seconds = frames as f32 / self.engine.sample_rate.max(1.0);
+        let Some(rack) = self.engine.piano_rack_mut().filter(|_| seconds > 0.0) else {
+            return;
+        };
+        let load = spent_ns as f32 * 1e-9 / seconds;
+        let cap = self.governor.update(load, rack.kept_voice_count(), seconds);
+        rack.set_voice_cap(cap);
+        self.meter.set_voice_cap(cap);
     }
 }
 
@@ -229,6 +248,34 @@ mod tests {
             AudioCallback::new(standalone_engine(48_000.0), rx, channels, meter),
             tx,
         )
+    }
+
+    #[test]
+    fn an_overrun_caps_the_rack_voices_and_quiet_blocks_lift_the_cap() {
+        let (mut cb, _tx) = callback(2);
+        cb.govern(10_000_000, 128);
+        assert_eq!(
+            cb.meter.snapshot().voice_cap,
+            None,
+            "no rack, nothing to cap"
+        );
+        let rack = nord_core::engine::PianoRack::new(&cb.engine.piano_a).with_hifi();
+        cb.engine.install_piano_rack(Box::new(rack));
+        let block_ns = 2_666_667;
+        cb.govern(block_ns / 2, 128);
+        assert_eq!(
+            cb.meter.snapshot().voice_cap,
+            None,
+            "half the time: every voice"
+        );
+        cb.govern(block_ns * 2, 128);
+        let cap = cb.engine.piano_rack_mut().and_then(|r| r.voice_cap());
+        assert_eq!(cap, Some(nord_core::engine::governor::MIN_CAP));
+        assert_eq!(cb.meter.snapshot().voice_cap, cap.map(|c| c as u32));
+        for _ in 0..48_000 {
+            cb.govern(block_ns / 2, 128);
+        }
+        assert_eq!(cb.meter.snapshot().voice_cap, None, "quiet again: no cap");
     }
 
     #[test]

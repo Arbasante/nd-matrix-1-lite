@@ -35,8 +35,11 @@ pub fn label(s: &MeterSnapshot) -> String {
     } else {
         String::new()
     };
+    let cap = s
+        .voice_cap
+        .map_or(String::new(), |c| format!("  voices ≤{c}"));
     format!(
-        "late {}/{}  worst {:.2}/{:.2} ms  load {:.0}%  peak {:.1} dB{over}",
+        "late {}/{}  worst {:.2}/{:.2} ms  load {:.0}%  peak {:.1} dB{over}{cap}",
         s.late,
         s.blocks,
         s.worst_ms,
@@ -100,6 +103,22 @@ mod tests {
         let t = label(&snap(3_000_000, 1.2, 4));
         assert!(t.starts_with("late 1/1  worst 3.00/2.67 ms"), "{t}");
         assert!(t.ends_with("over 0 dB: 4"), "{t}");
+    }
+
+    #[test]
+    fn label_tells_when_the_voices_are_limited() {
+        let m = AudioMeter::default();
+        m.set_sample_rate(48_000);
+        m.record(BlockSample {
+            frames: 128,
+            ..Default::default()
+        });
+        assert!(!label(&m.snapshot()).contains("voices"));
+        m.set_voice_cap(Some(140));
+        assert!(label(&m.snapshot()).ends_with("voices ≤140"));
+        assert!(m.snapshot().summary().ends_with("voices limited to 140"));
+        m.set_voice_cap(None);
+        assert_eq!(m.snapshot().voice_cap, None);
     }
 
     #[test]
