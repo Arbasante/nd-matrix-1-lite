@@ -118,6 +118,7 @@ pub(super) fn render_voice(
     };
     let level = v.amp * v.gain * b.scale;
     let mut frames = buf.len();
+    let mut loud = 0.0f32;
     for (i, f) in buf.iter_mut().enumerate() {
         let [l, r] = *f;
         if !v.releasing {
@@ -126,6 +127,7 @@ pub(super) fn render_voice(
         let g = level * v.env;
         v.last_out = [l * g, r * g];
         *f = v.last_out;
+        loud = loud.max(f[0].abs() + f[1].abs());
         v.env *= fall;
         if v.env < SILENT {
             sounding = false;
@@ -133,6 +135,7 @@ pub(super) fn render_voice(
             break;
         }
     }
+    v.loud = loud;
     if !sounding {
         v.active = false;
         v.releasing = false;

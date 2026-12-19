@@ -20,7 +20,7 @@ fn engine(n: usize) -> Stage4Engine {
     engine_with(n, false)
 }
 
-fn engine_with(n: usize, hifi: bool) -> Stage4Engine {
+pub(super) fn engine_with(n: usize, hifi: bool) -> Stage4Engine {
     let mut e = Stage4Engine::new(FS);
     e.scene.scene_1_mask = 1 << crate::morph::LayerId::PianoA as u8;
     let mut rack = PianoRack::new(&e.piano_a);
@@ -34,7 +34,7 @@ fn engine_with(n: usize, hifi: bool) -> Stage4Engine {
     e
 }
 
-fn note(e: &mut Stage4Engine, note: u8, on: bool) {
+pub(super) fn note(e: &mut Stage4Engine, note: u8, on: bool) {
     let (channel, velocity) = (0, 100);
     e.handle_midi(if on {
         MidiEvent::NoteOn {
@@ -51,7 +51,7 @@ fn note(e: &mut Stage4Engine, note: u8, on: bool) {
     });
 }
 
-fn level(e: &mut Stage4Engine, frames: usize) -> [f32; 2] {
+pub(super) fn level(e: &mut Stage4Engine, frames: usize) -> [f32; 2] {
     (0..frames).fold([0.0f32; 2], |m, _| {
         let f = e.render_frame();
         [m[0].max(f[0].abs()), m[1].max(f[1].abs())]

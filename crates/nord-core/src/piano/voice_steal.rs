@@ -25,6 +25,8 @@ impl PianoLayer {
         self.voice_serial += 1;
         self.voices[slot] = PianoVoice {
             serial: self.voice_serial,
+            shed: false,
+            loud: f32::INFINITY,
             ..voice
         };
     }

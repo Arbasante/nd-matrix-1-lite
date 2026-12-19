@@ -30,6 +30,8 @@ pub use pedals::{
     ControlFunc, FootSwitchFunc, PedalSource, PedalState, RightPedal, RotorFunc, SwellFunc,
     B3_SWELL_FLOOR, HALF_PEDAL_MIN,
 };
+pub use piano_rack::governor;
+pub use piano_rack::governor::VoiceGovernor;
 pub use piano_rack::{PianoRack, RackEdit, RackMeters, RACK_CHANNELS, RACK_LEVEL, RACK_PARTS};
 pub use pstick::{PSTICK_DEFAULT_RANGE, PSTICK_MAX_RANGE, PSTICK_MIN_RANGE, PSTICK_RANGE_LIST};
 

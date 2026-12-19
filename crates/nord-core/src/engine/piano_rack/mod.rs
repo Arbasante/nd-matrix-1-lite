@@ -7,6 +7,8 @@
 //! sound costs nothing. Rendering allocates and locks nothing.
 
 mod channel;
+pub mod governor;
+mod shed;
 
 use super::Stage4Engine;
 use crate::fx::peak_guard::PeakGuard;
@@ -85,6 +87,8 @@ pub struct PianoRack {
     meters: RackMeters,
     /// Peak guard for the master bus; after the installation the one that was there before.
     guard: Option<Box<PeakGuard>>,
+    /// Most voices kept (`shed.rs`); `None`, the default, keeps them all.
+    voice_cap: Option<usize>,
 }
 
 impl PianoRack {
@@ -103,6 +107,7 @@ impl PianoRack {
             sample_rate: fs,
             meters: Arc::new(std::array::from_fn(|_| AtomicU32::new(0))),
             guard: None,
+            voice_cap: None,
         };
         rack.update_targets();
         rack
@@ -207,6 +212,7 @@ impl PianoRack {
 
     /// Mix of one frame.
     pub(super) fn render_frame(&mut self) -> Buses {
+        self.keep_to_cap();
         let rates = self.rates;
         let zero = Buses::default();
         self.channels
@@ -217,6 +223,7 @@ impl PianoRack {
     /// Mix of `n` frames (at most [`MAX_CHUNK`]), the channels spread over `pool`. Same bits as `n`
     /// calls of [`Self::render_frame`]. Returns the share for the effects; [`Self::dry`] has the rest.
     pub(super) fn render_block(&mut self, pool: &mut RenderPool, n: usize) -> &[[f32; 2]] {
+        self.keep_to_cap();
         self.render_voices(pool, n);
         struct Task<'a>(&'a mut Channel, Rates, usize);
         let mut channels = self.channels.iter_mut();

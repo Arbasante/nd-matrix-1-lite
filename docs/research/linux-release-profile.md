@@ -172,6 +172,38 @@ from the factory bank: chords of 4 to 8 notes every 100 to 250 ms, the pedal dow
 the pedal held all the time need more than six cores of this processor. Play of the player's own
 showed a mean meter load of 64 % with 0.2.2.
 
+## Voice limit under load (2026-12-18)
+
+Live report with 0.2.3: Live 7 + Jealous Upright, FX on both, `late 48/32770  worst 14.99/2.67 ms
+load 58%`. The system monitor showed no peak: it averages over a second and twelve threads, while a
+block has 2.67 ms. The scratchpad harness (the player's two channels from the factory bank, pedal
+held 3 s of every 3.15 s, chords of 4 to 9 keys every 100-250 ms, 128 frames, six render threads at
+`SCHED_FIFO` 70, blocks paced at the real period):
+
+| Run | most voices | mean | p99 | max | late blocks |
+|---|---|---|---|---|---|
+| Live 7 alone | 128 | 62 % | 81 % | 198 % | 1 / 15000 |
+| Jealous Upright alone | 64 | 50 % | 67 % | 86 % | 0 / 15000 |
+| both, no limit | 192 | 76-89 % | 108-121 % | 238-380 % | 1054-2797 / 15000 |
+| both, 256 frames, no limit | 192 | 84 % | 117 % | 134 % | 1146 / 7500 |
+| both, limit (16 voices/s back) | 178 | 58 % | 77 % | 99 % | 0 / 15000 (cap down to 71) |
+| both, limit (as shipped) | 181 | 64 % | 87 % | 103 % | 4 / 15000 (cap 87-, mean 106) |
+
+Paced blocks were not slower than back-to-back ones, and 256 frames did not help: the waits of the
+pool and the CPU's idle states are not the cause, the voices are. Without a cap the output hash
+stays `f330cd8443dc2a6a`, the hash before the change.
+
+`engine/piano_rack/governor.rs` cuts the rack's voice cap an eighth under the voices that sounded
+after a block over 85 % of its time (not again within 50 ms, never under 32, and not when the
+voices were an eighth or more under the cap), and gives 4 voices back per 0.1 s of blocks under
+65 %, dropping the cap once it is 32 above what plays. `engine/piano_rack/shed.rs` fades the
+quietest voices over the cap, at most 8 per block: released notes, then notes only a pedal holds,
+then notes under a finger, the softest of the last block first (`piano/voice_shed.rs`). A
+high-fidelity voice falls with a 4 ms time constant (37 ms to the engine's silence); a faded voice
+gets no key-up sample. The meter shows `voices ≤N` while a cap holds. The standalone callback runs
+the governor; the plugin does not yet (a host block arrives in pieces cut at MIDI events, so the
+time of one piece is not the load).
+
 ## Implications
 
 - About 17 % less CPU time per rendered block on the reference machine, identical sound: more
@@ -186,5 +218,5 @@ showed a mean meter load of 64 % with 0.2.2.
 - Possibly make JACK the first-run default on Linux when `libjack` (PipeWire) answers.
 - Profile the piano voice path (`perf` with `perf_event_paranoid` 2 is enough for user space).
 - The same voice split for the default engine (Piano A, Piano B outside the rack).
-- Voices past what the processor can render in time still glitch. A limit on the voices of the
-  rack, stealing the quietest held notes when exceeded, would trade them for clean output.
+- The voice governor in the plugin, timed over the whole host block.
+- Tune `HIGH`, `LOW` and the step back up against the live meter of more players and machines.

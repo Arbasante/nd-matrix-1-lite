@@ -13,9 +13,11 @@ const SOFT_RELEASE_S: f32 = 0.180;
 
 impl PianoVoice {
     /// Envelope factor per frame, constant until the next key or pedal move.
-    pub(super) fn fall(&self, tail_s: f32, sample_rate: f32) -> f32 {
+    pub(in crate::piano) fn fall(&self, tail_s: f32, sample_rate: f32) -> f32 {
         let over = |seconds: f32| (-1.0 / (seconds * sample_rate)).exp();
-        if self.is_release_sample {
+        if self.shed {
+            over(crate::piano::voice_shed::SHED_S)
+        } else if self.is_release_sample {
             over(KEY_UP_S)
         } else if self.releasing {
             let own = if self.parts.release_s > 0.0 {

@@ -49,6 +49,7 @@ mod soft_pedal;
 mod tail_fade;
 mod timbre_gain_tables;
 mod touch_layer;
+pub(crate) mod voice_shed;
 mod voice_steal;
 pub mod wav;
 use recorded::MAX_TAIL_GAIN;
@@ -491,6 +492,10 @@ struct PianoVoice {
     last_out: [f32; 2],
     /// Strokes a voice of the high-fidelity engine plays (`hifi`); none otherwise.
     parts: hifi::Parts,
+    /// Fades out for the voice limit under load (`voice_shed.rs`).
+    shed: bool,
+    /// Loudest output of the last block it rendered (`voice_shed.rs`); `INFINITY` until then.
+    loud: f32,
 }
 
 /// 2-pole modal harmonic string resonator for Advanced String Resonance.
@@ -970,7 +975,8 @@ impl PianoLayer {
                 } else if !v.releasing {
                     v.releasing = true;
                     v.soft_release = self.soft_release || self.damper_half;
-                    if !v.extra {
+                    // A voice the limit fades has no key-up of its own (`voice_shed.rs`).
+                    if !v.extra && !v.shed {
                         release_trigger =
                             Some((v.last_velocity, v.amp, v.key_up_gain(follow, recorded)));
                     }
