@@ -20,7 +20,7 @@ Required Notice: Copyright (c) 2026 ymatrix1 (https://github.com/ymatrix1/nord-s
 
 ## Instalar
 
-Los archivos están en **Releases** de este repositorio.
+Los archivos están en [Releases](https://github.com/Arbasante/nd-matrix-1-lite/releases/latest).
 
 **Windows:** abre `ND-Matrix-1-Lite-…-Windows-Setup.exe`. Instala el programa y los plugins VST3 y
 CLAP en las carpetas donde los buscan los DAW. El instalador no está firmado: si Windows avisa, elige
@@ -49,35 +49,30 @@ lo pone PipeWire; por ejemplo, 64 muestras: `pw-metadata -n settings 0 clock.for
 
 ## Descargar desde la terminal
 
-El repositorio es privado: la descarga pide tu cuenta de GitHub. Con [GitHub CLI](https://cli.github.com)
-(una vez: `gh auth login`):
-
 **Windows (PowerShell):**
 
 ```powershell
-gh release download v0.2.5 -R Arbasante/nd-matrix-1-lite -p "*Windows-Setup.exe" -D $env:TEMP --clobber
-Start-Process (Get-ChildItem "$env:TEMP\ND-Matrix-1-Lite-*-Windows-Setup.exe").FullName -Wait
+curl.exe -L -o "$env:TEMP\ND-Matrix-Setup.exe" https://github.com/Arbasante/nd-matrix-1-lite/releases/download/v0.2.5/ND-Matrix-1-Lite-0.2.5-Windows-Setup.exe
+Start-Process "$env:TEMP\ND-Matrix-Setup.exe" -Wait
 ```
 
 **Debian / Ubuntu:**
 
 ```bash
-gh release download v0.2.5 -R Arbasante/nd-matrix-1-lite -p '*.deb' -D /tmp --clobber
-sudo apt install /tmp/nd-matrix-1-lite_*_amd64.deb
+curl -L -o /tmp/nd-matrix-1-lite_0.2.5_amd64.deb https://github.com/Arbasante/nd-matrix-1-lite/releases/download/v0.2.5/nd-matrix-1-lite_0.2.5_amd64.deb
+sudo apt install /tmp/nd-matrix-1-lite_0.2.5_amd64.deb
 ```
 
 **Fedora:**
 
 ```bash
-gh release download v0.2.5 -R Arbasante/nd-matrix-1-lite -p '*.rpm' -D /tmp --clobber
-sudo dnf install /tmp/nd-matrix-1-lite-*.x86_64.rpm
+sudo dnf install https://github.com/Arbasante/nd-matrix-1-lite/releases/download/v0.2.5/nd-matrix-1-lite-0.2.5-1.x86_64.rpm
 ```
 
 **Otra distribución** (sin instalar, todo en una carpeta):
 
 ```bash
-gh release download v0.2.5 -R Arbasante/nd-matrix-1-lite -p '*linux-x86_64.tar.gz' -D /tmp --clobber
-tar -xzf /tmp/nd-matrix-1-lite-*-linux-x86_64.tar.gz -C ~
+curl -L https://github.com/Arbasante/nd-matrix-1-lite/releases/download/v0.2.5/nd-matrix-1-lite-0.2.5-linux-x86_64.tar.gz | tar -xz -C ~
 ```
 
 ## Usar sin DAW (standalone)
